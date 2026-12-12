@@ -17,3 +17,6 @@
 ## 構成
 `index.html` 1ファイルだけで動きます（HTML／CSS／JavaScript、音はWeb Audio API）。
 GitHub Pagesで `main` ブランチのルートをそのまま公開しています（カスタムドメインは `CNAME` ファイルで設定）。
+
+## 設計判断
+設計判断とその理由は [docs/adr](docs/adr/README.md) に記録しています。
