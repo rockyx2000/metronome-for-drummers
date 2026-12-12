@@ -88,6 +88,8 @@ footer .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10
 .mr #shuf{display:block}
 #play{background:var(--ink);color:var(--bg)}
 #play.on{background:var(--red);color:#fff}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
 @media (min-height:820px){#beats{height:110px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -159,6 +161,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10
     <button id="play" type="button">スタート</button>
   </div>
 </footer>
+<div id="toast" role="status" aria-live="polite"></div>
 </div>
 
 <script>
@@ -172,7 +175,7 @@ const DEF = { mode: 'n', bpm: 120, sub: 'q', beats: 4, levels: [2, 1, 1, 1], rmi
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, d) => Number.isFinite(+v) ? +v : d;
 const E = {};
-['tabN', 'tabR', 'hide', 'minus', 'plus', 'bpm', 'meta', 'tempo', 'beats', 'slider', 'rmin', 'rmax', 'sub', 'bdown', 'bup', 'beatsN', 'snd', 'vol', 'tap', 'shuf', 'play']
+['tabN', 'tabR', 'hide', 'minus', 'plus', 'bpm', 'meta', 'tempo', 'beats', 'slider', 'rmin', 'rmax', 'sub', 'bdown', 'bup', 'beatsN', 'snd', 'vol', 'tap', 'shuf', 'play', 'toast']
   .forEach(k => { E[k] = document.getElementById(k); });
 
 // ---- settings (remembered on this device) ----
@@ -199,13 +202,20 @@ S.vol = clamp(num(S.vol, 0.8), 0, 1);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 // ---- audio ----
-let ctx = null, master = null, playing = false, nextT = 0, bi = 0, si = 0, queue = [], timer = 0, worker = null, wl = null;
+let ctx = null, master = null, dead = false, playing = false, nextT = 0, bi = 0, si = 0, queue = [], timer = 0, worker = null, wl = null;
+// Called from a tap. A context that the browser suspended or broke while the app was in the background
+// can stay silent even after resume(), so it is replaced by a new one.
 function ensure() {
+  if (ctx && (dead || ctx.state !== 'running')) {
+    try { ctx.close().catch(() => {}); } catch (e) {}
+    ctx = null;
+  }
   if (!ctx) {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ctx = new AC();
+    dead = false;
     master = ctx.createGain();
     master.connect(ctx.destination);
     const s = ctx.createBufferSource();
@@ -264,10 +274,11 @@ function start() {
   if (worker) worker.postMessage(1);
   wake(true);
   render();
-  requestAnimationFrame(draw);
+  loop();
 }
 function stop() {
   playing = false;
+  cancelAnimationFrame(raf);
   clearInterval(timer);
   if (worker) worker.postMessage(0);
   queue = [];
@@ -285,12 +296,30 @@ async function wake(on) {
     } else if (wl) { await wl.release(); wl = null; }
   } catch (e) { wl = null; }
 }
-document.addEventListener('visibilitychange', () => {
-  if (playing && document.visibilityState === 'visible') {
-    if (ctx.state !== 'running') ctx.resume().catch(() => {});
-    wake(true);
-  }
-});
+// Back from the background (tab switch, app switch, page restored from cache): try to resume the audio.
+// If its clock still does not move, the watchdog in draw() stops playback so the screen never shows a silent "playing" state.
+function revive() {
+  if (!playing) return;
+  wC = -1; tried = false;
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  wake(true);
+  loop();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') revive(); });
+window.addEventListener('pageshow', e => { if (e.persisted) revive(); });
+document.addEventListener('resume', revive);
+let toastT = 0;
+function toast(msg) {
+  E.toast.textContent = msg;
+  E.toast.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => E.toast.classList.remove('show'), 4000);
+}
+function stall() {
+  dead = true;
+  stop();
+  toast('音が止まったため停止しました。スタートで再開できます');
+}
 
 // ---- beat lights ----
 let lb = -1, ls = -1;
@@ -301,13 +330,19 @@ function light(b, s) {
   bs[b]?.querySelectorAll('b')[s]?.classList.add('on');
   lb = b; ls = s;
 }
+let raf = 0, wC = -1, wT = 0, tried = false;
+function loop() { cancelAnimationFrame(raf); wC = -1; tried = false; raf = requestAnimationFrame(draw); }
 function draw() {
   if (!playing) return;
+  const t = performance.now();
+  if (ctx.currentTime !== wC) { wC = ctx.currentTime; wT = t; tried = false; }
+  else if (t - wT > 3000) { stall(); return; }
+  else if (t - wT > 600 && !tried) { tried = true; ctx.resume().catch(() => {}); }
   const now = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
   let cur = null;
   while (queue.length && queue[0][0] <= now) cur = queue.shift();
   if (cur) light(cur[1], cur[2]);
-  requestAnimationFrame(draw);
+  raf = requestAnimationFrame(draw);
 }
 
 // ---- tempo ----
