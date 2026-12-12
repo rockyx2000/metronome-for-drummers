@@ -3,7 +3,7 @@
 
 スマホでの利用を想定した、ブラウザで動くメトロノームです。インストール不要で、ページを開くだけで使えます。
 
-公開URL: https://rockyx2000.github.io/metronome-for-drummers/
+公開URL: https://metronome.rkapp.net/
 
 ## 機能
 - **通常タブ**: ＋／−ボタン（長押しで連続変更）、スライダー、タップテンポでBPMを設定（20〜300）
@@ -16,4 +16,4 @@
 
 ## 構成
 `index.html` 1ファイルだけで動きます（HTML／CSS／JavaScript、音はWeb Audio API）。
-GitHub Pagesで `main` ブランチのルートをそのまま公開しています。
+GitHub Pagesで `main` ブランチのルートをそのまま公開しています（カスタムドメインは `CNAME` ファイルで設定）。
