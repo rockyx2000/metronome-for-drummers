@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>メトロノーム</title>
+<meta name="claude:search" content="スマホ向けのメトロノームWebアプリ。BPMを決めて4分・8分・3連・16分・裏拍で鳴らし、拍ごとに強拍・弱拍・無音を切り替えられる。通常タブとランダムタブがあり、ランダムタブではボタンを押すたびに指定範囲の中からBPMがランダムに変わる。BPMの数字を隠すこともできる。赤い帯に大きな数字と拍のバーが並ぶ1画面のツール。">
+<meta name="theme-color" content="#e5401a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#17141a;--mute:#6a636f;--line:#e6e1dc;--soft:#f3f0ec;--red:#e5401a;--focus:#e5401a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#131114;--ink:#f3efe9;--mute:#a59ea8;--line:#2d292f;--soft:#211e23;--red:#c2370f;--focus:#ff7a55}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#131114;--ink:#f3efe9;--mute:#a59ea8;--line:#2d292f;--soft:#211e23;--red:#c2370f;--focus:#ff7a55}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default;opacity:.35}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#app{height:100%;display:flex;flex-direction:column}
+.in{width:100%;max-width:560px;margin:0 auto}
+
+#stage{background:var(--red);color:#fff;--focus:#fff;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+.tabs{display:flex;padding:3px;border-radius:23px;background:rgba(0,0,0,.2)}
+.tabs button{height:40px;padding:0 18px;border:0;border-radius:20px;background:none;color:#fff;font-size:15px;font-weight:700}
+.tabs button[aria-selected=true]{background:#fff;color:var(--red)}
+.pill{min-width:84px;height:44px;padding:0 18px;border-radius:22px;border:2px solid rgba(255,255,255,.75);background:none;color:#fff;font-weight:700}
+.pill[aria-pressed=true]{background:#fff;color:var(--red);border-color:#fff}
+#tempo{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:center;gap:8px;margin-top:6px}
+.round{width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:none;color:#fff;font-size:34px;line-height:1;display:grid;place-items:center;padding:0;user-select:none;-webkit-user-select:none}
+.mr .round{visibility:hidden}
+#bpm{font:700 clamp(92px,30vw,148px)/1 "Barlow Condensed","Arial Narrow",sans-serif;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+#meta{height:24px;font-size:15px;font-weight:600;line-height:24px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#beats{display:flex;gap:6px;height:88px;margin:16px 0 4px}
+.beat{flex:1 1 0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;border:0;background:none;padding:0;color:#fff}
+.beat i{display:block;height:calc((100% - 12px)*.58);border-radius:6px;background:rgba(255,255,255,.3)}
+.beat[data-l="2"] i{height:calc(100% - 12px)}
+.beat[data-l="0"] i{height:calc((100% - 12px)*.16);background:none;border:2px dashed rgba(255,255,255,.6)}
+.beat.on i{background:#fff}
+.beat[data-l="0"].on i{background:none;border-color:#fff}
+.beat span{display:flex;justify-content:center;gap:4px;height:6px}
+.beat b{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.35)}
+.beat b.on{background:#fff}
+.offb .beat b:first-child{background:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)}
+.offb .beat b:first-child.on{box-shadow:inset 0 0 0 1.5px #fff}
+.sl,.rg{height:48px;display:flex;align-items:center}
+.hid .sl{visibility:hidden}
+.rg,.mr .sl{display:none}
+.mr .rg{display:flex}
+.rg{justify-content:center;gap:8px;font-size:15px;font-weight:600}
+.rg input{width:76px;height:44px;border-radius:10px;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.14);color:#fff;font:700 26px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-align:center;padding:0 4px;-moz-appearance:textfield;appearance:textfield}
+.rg input::-webkit-inner-spin-button,.rg input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;--tr:rgba(255,255,255,.35);--th:#fff}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--tr)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:var(--th);border:0}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--tr)}
+input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--th);border:0}
+#vol{--tr:var(--line);--th:var(--ink)}
+
+#panel{flex:1;overflow-y:auto;padding:4px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}
+.row{padding:14px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.lbl{font-size:14px;font-weight:700;color:var(--mute);margin:0 0 8px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.seg button{min-height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:15px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 2px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dots{display:flex;gap:3px}
+.dots i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.3}
+.dots i.k{opacity:1}
+.line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.line .lbl{margin:0}
+.stp{display:flex;align-items:center;gap:6px;flex:none}
+.stp button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:22px;line-height:1;padding:0}
+.stp output{min-width:60px;text-align:center;font-size:18px;font-weight:700}
+.note{font-size:13px;color:var(--mute);margin:4px 0 0}
+
+footer{border-top:1px solid var(--line);background:var(--bg);padding:12px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+footer .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
+#tap,#shuf,#play{height:60px;border-radius:16px;border:0;font-size:18px;font-weight:700}
+#tap,#shuf{background:var(--soft)}
+#tap.hit,#shuf.hit{background:var(--line)}
+#shuf,.mr #tap{display:none}
+.mr #shuf{display:block}
+#play{background:var(--ink);color:var(--bg)}
+#play.on{background:var(--red);color:#fff}
+@media (min-height:820px){#beats{height:110px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<section id="stage">
+  <div class="in">
+    <h1 class="vh">メトロノーム</h1>
+    <header>
+      <div class="tabs" role="tablist" aria-label="モード">
+        <button id="tabN" type="button" role="tab" aria-selected="true">通常</button>
+        <button id="tabR" type="button" role="tab" aria-selected="false">ランダム</button>
+      </div>
+      <button id="hide" class="pill" type="button" aria-pressed="false">隠す</button>
+    </header>
+    <div id="tempo">
+      <button id="minus" class="round" type="button" aria-label="BPMを下げる">−</button>
+      <div>
+        <div id="bpm">120</div>
+        <div id="meta">Allegro</div>
+      </div>
+      <button id="plus" class="round" type="button" aria-label="BPMを上げる">＋</button>
+    </div>
+    <div id="beats" aria-label="拍（タップで強弱を切替）"></div>
+    <div class="sl"><input id="slider" type="range" min="20" max="300" step="1" value="120" aria-label="BPM"></div>
+    <div class="rg">
+      <span>範囲</span>
+      <input id="rmin" type="number" inputmode="numeric" min="20" max="300" aria-label="最小BPM">
+      <span>〜</span>
+      <input id="rmax" type="number" inputmode="numeric" min="20" max="300" aria-label="最大BPM">
+      <span>BPM</span>
+    </div>
+  </div>
+</section>
+
+<main id="panel">
+  <div class="in">
+    <div class="row">
+      <p class="lbl">刻み</p>
+      <div class="seg" id="sub"></div>
+    </div>
+    <div class="row line">
+      <div>
+        <p class="lbl">拍子</p>
+        <p class="note">バーをタップで 強→弱→無音</p>
+      </div>
+      <div class="stp">
+        <button id="bdown" type="button" aria-label="拍を減らす">−</button>
+        <output id="beatsN">4拍</output>
+        <button id="bup" type="button" aria-label="拍を増やす">＋</button>
+      </div>
+    </div>
+    <div class="row">
+      <p class="lbl">音色</p>
+      <div class="seg" id="snd"></div>
+    </div>
+    <div class="row">
+      <p class="lbl">音量</p>
+      <input id="vol" type="range" min="0" max="1" step="0.01" aria-label="音量">
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="in">
+    <button id="tap" type="button">タップ</button>
+    <button id="shuf" type="button">ランダム</button>
+    <button id="play" type="button">スタート</button>
+  </div>
+</footer>
+</div>
+
+<script>
+{
+const MIN = 20, MAX = 300, KEY = 'metronome.v1';
+const SUBS = { q: [1, '4分'], e: [2, '8分'], t: [3, '3連'], s: [4, '16分'], off: [2, '裏拍'] };
+const SNDS = { click: 'クリック', beep: '電子音', wood: 'ウッド' };
+const MARKS = [[40, 'Grave'], [60, 'Largo'], [66, 'Larghetto'], [76, 'Adagio'], [108, 'Andante'], [120, 'Moderato'], [168, 'Allegro'], [200, 'Presto'], [1e9, 'Prestissimo']];
+const LV = ['無音', '弱', '強'];
+const DEF = { mode: 'n', bpm: 120, sub: 'q', beats: 4, levels: [2, 1, 1, 1], rmin: 80, rmax: 140, hide: false, snd: 'click', vol: 0.8 };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const num = (v, d) => Number.isFinite(+v) ? +v : d;
+const E = {};
+['tabN', 'tabR', 'hide', 'minus', 'plus', 'bpm', 'meta', 'tempo', 'beats', 'slider', 'rmin', 'rmax', 'sub', 'bdown', 'bup', 'beatsN', 'snd', 'vol', 'tap', 'shuf', 'play']
+  .forEach(k => { E[k] = document.getElementById(k); });
+
+// ---- settings (remembered on this device) ----
+const S = { ...DEF, levels: [...DEF.levels] };
+try {
+  const d = JSON.parse(localStorage.getItem(KEY) || '{}');
+  if (d && typeof d === 'object') {
+    for (const k of Object.keys(DEF)) if (k in d) S[k] = d[k];
+    if (!('mode' in d) && d.rnd === true) S.mode = 'r';
+  }
+} catch (e) {}
+if (S.mode !== 'r') S.mode = 'n';
+S.bpm = clamp(Math.round(num(S.bpm, 120)), MIN, MAX);
+if (!SUBS[S.sub]) S.sub = 'q';
+if (!SNDS[S.snd]) S.snd = 'click';
+S.beats = clamp(Math.round(num(S.beats, 4)), 1, 12);
+S.levels = (Array.isArray(S.levels) ? S.levels : DEF.levels).map(l => [0, 1, 2].includes(l) ? l : 1);
+while (S.levels.length < 12) S.levels.push(1);
+S.rmin = clamp(Math.round(num(S.rmin, 80)), MIN, MAX);
+S.rmax = clamp(Math.round(num(S.rmax, 140)), MIN, MAX);
+if (S.rmin > S.rmax) [S.rmin, S.rmax] = [S.rmax, S.rmin];
+S.hide = S.hide === true;
+S.vol = clamp(num(S.vol, 0.8), 0, 1);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+// ---- audio ----
+let ctx = null, master = null, playing = false, nextT = 0, bi = 0, si = 0, queue = [], timer = 0, worker = null, wl = null;
+function ensure() {
+  if (!ctx) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.connect(ctx.destination);
+    const s = ctx.createBufferSource();
+    s.buffer = ctx.createBuffer(1, 1, 22050);
+    s.connect(ctx.destination);
+    s.start(0);
+  }
+  master.gain.value = S.vol * S.vol;
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  return true;
+}
+const FQ = { acc: 1760, beat: 1175, sub: 880 }, GN = { acc: 1, beat: 0.7, sub: 0.4 };
+function blip(t, kind) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), f = FQ[kind];
+  let v = GN[kind], d;
+  if (S.snd === 'click') { o.type = 'square'; v *= 0.35; d = 0.025; o.frequency.setValueAtTime(f, t); }
+  else if (S.snd === 'beep') { o.type = 'sine'; d = 0.07; o.frequency.setValueAtTime(f, t); }
+  else { o.type = 'triangle'; d = 0.06; o.frequency.setValueAtTime(f * 0.6, t); o.frequency.exponentialRampToValueAtTime(f * 0.35, t + d); }
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(master);
+  o.start(t); o.stop(t + d + 0.02);
+}
+function sched() {
+  if (!playing) return;
+  if (nextT < ctx.currentTime - 0.2) nextT = ctx.currentTime + 0.05;
+  while (nextT < ctx.currentTime + 0.12) {
+    const n = SUBS[S.sub][0];
+    if (si >= n) { si = 0; bi++; }
+    if (bi >= S.beats) bi = 0;
+    const lv = S.levels[bi];
+    let k = null;
+    if (S.sub === 'off') { if (si === 1 && lv) k = lv === 2 ? 'acc' : 'beat'; }
+    else if (si === 0) { if (lv) k = lv === 2 ? 'acc' : 'beat'; }
+    else k = 'sub';
+    if (k) blip(nextT, k);
+    queue.push([nextT, bi, si]);
+    nextT += 60 / S.bpm / n;
+    si++;
+  }
+}
+try {
+  const src = 'let id=0;onmessage=e=>{clearInterval(id);if(e.data)id=setInterval(()=>postMessage(0),25)}';
+  worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  worker.onmessage = sched;
+  worker.onerror = () => { worker = null; };
+} catch (e) { worker = null; }
+
+function start() {
+  if (!ensure()) return;
+  playing = true; bi = 0; si = 0; queue = [];
+  nextT = ctx.currentTime + 0.06;
+  sched();
+  timer = setInterval(sched, 25);
+  if (worker) worker.postMessage(1);
+  wake(true);
+  render();
+  requestAnimationFrame(draw);
+}
+function stop() {
+  playing = false;
+  clearInterval(timer);
+  if (worker) worker.postMessage(0);
+  queue = [];
+  light(-1, -1);
+  wake(false);
+  render();
+}
+async function wake(on) {
+  try {
+    if (on) {
+      if (!wl && navigator.wakeLock) {
+        wl = await navigator.wakeLock.request('screen');
+        wl.addEventListener('release', () => { wl = null; });
+      }
+    } else if (wl) { await wl.release(); wl = null; }
+  } catch (e) { wl = null; }
+}
+document.addEventListener('visibilitychange', () => {
+  if (playing && document.visibilityState === 'visible') {
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    wake(true);
+  }
+});
+
+// ---- beat lights ----
+let lb = -1, ls = -1;
+function light(b, s) {
+  const bs = E.beats.children;
+  if (lb !== b) { bs[lb]?.classList.remove('on'); bs[b]?.classList.add('on'); }
+  bs[lb]?.querySelectorAll('b')[ls]?.classList.remove('on');
+  bs[b]?.querySelectorAll('b')[s]?.classList.add('on');
+  lb = b; ls = s;
+}
+function draw() {
+  if (!playing) return;
+  const now = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+  let cur = null;
+  while (queue.length && queue[0][0] <= now) cur = queue.shift();
+  if (cur) light(cur[1], cur[2]);
+  requestAnimationFrame(draw);
+}
+
+// ---- tempo ----
+const mark = b => MARKS.find(m => b < m[0])[1];
+const can = dir => dir > 0 ? S.bpm < MAX : S.bpm > MIN;
+function setBpm(v) { S.bpm = clamp(Math.round(v), MIN, MAX); save(); render(); }
+function step(dir) {
+  if (!can(dir)) return false;
+  setBpm(S.bpm + dir);
+  return true;
+}
+// any value in the range except the current one: at the top it can only go down, at the bottom only up
+function pick() {
+  const inR = S.bpm >= S.rmin && S.bpm <= S.rmax;
+  const n = S.rmax - S.rmin + 1 - (inR ? 1 : 0);
+  if (n <= 0) return S.bpm;
+  let v = S.rmin + Math.floor(Math.random() * n);
+  if (inR && v >= S.bpm) v++;
+  return v;
+}
+let flashT = 0;
+function shuffle() {
+  setBpm(pick());
+  E.shuf.classList.add('hit');
+  setTimeout(() => E.shuf.classList.remove('hit'), 90);
+  if (S.hide) {
+    E.meta.textContent = 'BPMを変更しました';
+    clearTimeout(flashT);
+    flashT = setTimeout(render, 900);
+  }
+}
+function setMode(m) {
+  S.mode = m;
+  if (m === 'r' && (S.bpm < S.rmin || S.bpm > S.rmax)) S.bpm = pick();
+  save(); render();
+}
+
+// ---- render ----
+function renderBeats() {
+  const n = SUBS[S.sub][0];
+  E.beats.innerHTML = S.levels.slice(0, S.beats).map((l, i) =>
+    `<button type="button" class="beat" data-i="${i}" data-l="${l}" aria-label="${i + 1}拍目 ${LV[l]}"><i></i><span>${'<b></b>'.repeat(n)}</span></button>`).join('');
+  lb = -1; ls = -1;
+}
+function render() {
+  const r = S.mode === 'r';
+  document.body.classList.toggle('hid', S.hide);
+  document.body.classList.toggle('mr', r);
+  E.tabN.setAttribute('aria-selected', !r);
+  E.tabR.setAttribute('aria-selected', r);
+  E.bpm.textContent = S.hide ? '???' : S.bpm;
+  E.meta.textContent = S.hide ? 'BPMを隠しています' : mark(S.bpm);
+  E.slider.value = S.bpm;
+  E.hide.textContent = S.hide ? '表示' : '隠す';
+  E.hide.setAttribute('aria-pressed', S.hide);
+  E.minus.disabled = !can(-1);
+  E.plus.disabled = !can(1);
+  if (document.activeElement !== E.rmin) E.rmin.value = S.rmin;
+  if (document.activeElement !== E.rmax) E.rmax.value = S.rmax;
+  E.beatsN.textContent = S.beats + '拍';
+  E.bdown.disabled = S.beats <= 1;
+  E.bup.disabled = S.beats >= 12;
+  E.vol.value = S.vol;
+  for (const b of E.sub.children) b.setAttribute('aria-pressed', b.dataset.k === S.sub);
+  for (const b of E.snd.children) b.setAttribute('aria-pressed', b.dataset.k === S.snd);
+  E.beats.classList.toggle('offb', S.sub === 'off');
+  E.play.textContent = playing ? 'ストップ' : 'スタート';
+  E.play.classList.toggle('on', playing);
+}
+E.sub.innerHTML = Object.entries(SUBS).map(([k, [n, t]]) => {
+  const dots = k === 'off' ? '<i></i><i class="k"></i>' : '<i class="k"></i>' + '<i></i>'.repeat(n - 1);
+  return `<button type="button" data-k="${k}" aria-pressed="false"><span class="dots">${dots}</span>${t}</button>`;
+}).join('');
+E.snd.innerHTML = Object.entries(SNDS).map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="false">${t}</button>`).join('');
+
+// ---- events ----
+function holdable(btn, dir) {
+  let t1 = 0, t2 = 0;
+  const end = () => { clearTimeout(t1); clearInterval(t2); };
+  btn.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    end();
+    if (!step(dir)) return;
+    t1 = setTimeout(() => { t2 = setInterval(() => { if (!step(dir)) end(); }, 70); }, 420);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => btn.addEventListener(n, end));
+  window.addEventListener('pointerup', end);
+  btn.addEventListener('click', e => { if (e.detail === 0) step(dir); });
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+}
+holdable(E.minus, -1);
+holdable(E.plus, 1);
+
+let taps = [];
+function tap() {
+  const t = performance.now();
+  if (taps.length && t - taps[taps.length - 1] > 2000) taps = [];
+  taps.push(t);
+  if (taps.length > 6) taps.shift();
+  if (taps.length > 1) setBpm(60000 * (taps.length - 1) / (t - taps[0]));
+  E.tap.classList.add('hit');
+  setTimeout(() => E.tap.classList.remove('hit'), 90);
+}
+E.tap.addEventListener('pointerdown', e => { if (e.button === 0) { e.preventDefault(); tap(); } });
+E.tap.addEventListener('click', e => { if (e.detail === 0) tap(); });
+E.shuf.addEventListener('click', shuffle);
+
+E.tabN.addEventListener('click', () => setMode('n'));
+E.tabR.addEventListener('click', () => setMode('r'));
+E.play.addEventListener('click', () => playing ? stop() : start());
+E.hide.addEventListener('click', () => { S.hide = !S.hide; clearTimeout(flashT); save(); render(); });
+E.slider.addEventListener('input', () => setBpm(+E.slider.value));
+E.sub.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  S.sub = b.dataset.k; save(); renderBeats(); render();
+});
+E.snd.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  S.snd = b.dataset.k; save(); render();
+  if (!playing && ensure()) blip(ctx.currentTime + 0.03, 'acc');
+});
+E.beats.addEventListener('click', e => {
+  const b = e.target.closest('.beat'); if (!b) return;
+  const i = +b.dataset.i;
+  S.levels[i] = (S.levels[i] + 2) % 3;
+  b.dataset.l = S.levels[i];
+  b.setAttribute('aria-label', `${i + 1}拍目 ${LV[S.levels[i]]}`);
+  save();
+});
+E.bdown.addEventListener('click', () => { S.beats = clamp(S.beats - 1, 1, 12); save(); renderBeats(); render(); });
+E.bup.addEventListener('click', () => { S.beats = clamp(S.beats + 1, 1, 12); save(); renderBeats(); render(); });
+function setRange(minEdited) {
+  let a = E.rmin.value === '' ? S.rmin : clamp(Math.round(num(E.rmin.value, S.rmin)), MIN, MAX);
+  let b = E.rmax.value === '' ? S.rmax : clamp(Math.round(num(E.rmax.value, S.rmax)), MIN, MAX);
+  if (a > b) { if (minEdited) b = a; else a = b; }
+  S.rmin = a; S.rmax = b;
+  E.rmin.value = a; E.rmax.value = b;
+  save(); render();
+}
+E.rmin.addEventListener('change', () => setRange(true));
+E.rmax.addEventListener('change', () => setRange(false));
+E.vol.addEventListener('input', () => { S.vol = +E.vol.value; if (master) master.gain.value = S.vol * S.vol; save(); });
+document.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,button,textarea,select')) return;
+  const r = S.mode === 'r';
+  if (e.code === 'Space') { e.preventDefault(); playing ? stop() : start(); }
+  else if (r && (e.key === 'r' || e.key === 'R' || e.key === 'Enter')) shuffle();
+  else if (!r && (e.key === 'ArrowUp' || e.key === 'ArrowRight')) { e.preventDefault(); step(1); }
+  else if (!r && (e.key === 'ArrowDown' || e.key === 'ArrowLeft')) { e.preventDefault(); step(-1); }
+  else if (!r && (e.key === 't' || e.key === 'T')) tap();
+});
+
+renderBeats();
+render();
+}
+</script>
+</body>
+</html>
