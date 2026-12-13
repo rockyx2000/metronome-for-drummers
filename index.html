@@ -33,8 +33,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;mi
 .pill[aria-pressed=true]{background:#fff;color:var(--red);border-color:#fff}
 #tempo{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:center;gap:8px;margin-top:6px}
 .round{width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:none;color:#fff;font-size:34px;line-height:1;display:grid;place-items:center;padding:0;user-select:none;-webkit-user-select:none}
-.round.hit{background:rgba(255,255,255,.3)}
-.mr .round{visibility:hidden}
+.side{display:flex;flex-direction:column;align-items:center;gap:8px}
+.ten{width:64px;height:44px;border-radius:22px;border:2px solid rgba(255,255,255,.75);background:none;color:#fff;font:700 20px/1 "Barlow Condensed","Arial Narrow",sans-serif;padding:0;user-select:none;-webkit-user-select:none}
+.round.hit,.ten.hit{background:rgba(255,255,255,.3)}
+.mr .side{visibility:hidden}
 #bpm{font:700 clamp(92px,30vw,148px)/1 "Barlow Condensed","Arial Narrow",sans-serif;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 #meta{height:24px;font-size:15px;font-weight:600;line-height:24px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #beats{display:flex;gap:6px;height:88px;margin:16px 0 4px}
@@ -110,12 +112,18 @@ footer .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10
       <button id="hide" class="pill" type="button" aria-pressed="false">隠す</button>
     </header>
     <div id="tempo">
-      <button id="minus" class="round" type="button" aria-label="BPMを下げる">−</button>
+      <div class="side">
+        <button id="minus" class="round" type="button" aria-label="BPMを1下げる">−</button>
+        <button id="minus10" class="ten" type="button" aria-label="BPMを10下げる">−10</button>
+      </div>
       <div>
         <div id="bpm">120</div>
         <div id="meta">Allegro</div>
       </div>
-      <button id="plus" class="round" type="button" aria-label="BPMを上げる">＋</button>
+      <div class="side">
+        <button id="plus" class="round" type="button" aria-label="BPMを1上げる">＋</button>
+        <button id="plus10" class="ten" type="button" aria-label="BPMを10上げる">+10</button>
+      </div>
     </div>
     <div id="beats" aria-label="拍（タップで強弱を切替）"></div>
     <div class="sl"><input id="slider" type="range" min="20" max="300" step="1" value="120" aria-label="BPM"></div>
@@ -178,7 +186,7 @@ const DEF = { mode: 'n', bpm: 120, rbpm: 0, sub: 'q', beats: 4, levels: [2, 1, 1
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, d) => Number.isFinite(+v) ? +v : d;
 const E = {};
-['tabN', 'tabR', 'hide', 'minus', 'plus', 'bpm', 'meta', 'tempo', 'beats', 'slider', 'rmin', 'rmax', 'sub', 'bdown', 'bup', 'beatsN', 'snd', 'vol', 'tap', 'shuf', 'play', 'toast']
+['tabN', 'tabR', 'hide', 'minus', 'plus', 'minus10', 'plus10', 'bpm', 'meta', 'tempo', 'beats', 'slider', 'rmin', 'rmax', 'sub', 'bdown', 'bup', 'beatsN', 'snd', 'vol', 'tap', 'shuf', 'play', 'toast']
   .forEach(k => { E[k] = document.getElementById(k); });
 
 // ---- settings (remembered on this device) ----
@@ -359,11 +367,13 @@ const cur = () => S[bk()];
 const mark = b => MARKS.find(m => b < m[0])[1];
 const can = dir => dir > 0 ? cur() < MAX : cur() > MIN;
 function setBpm(v) { S[bk()] = clamp(Math.round(v), MIN, MAX); save(); render(); }
-function step(dir) {
+// dir is +1/-1 (round buttons, arrow keys) or +10/-10 (small buttons, Shift+arrow keys); the result is clamped to 20-300
+function step(dir, btn) {
   if (!can(dir)) return false;
   setBpm(cur() + dir);
-  hit(dir > 0 ? E.plus : E.minus);
-  flash(dir > 0 ? 'BPMを上げました' : 'BPMを下げました');
+  if (btn) hit(btn);
+  const n = Math.abs(dir) > 1 ? Math.abs(dir) : '';
+  flash(`BPMを${n}${dir > 0 ? '上げました' : '下げました'}`);
   return true;
 }
 // any value in the range except the current one: at the top it can only go down, at the bottom only up
@@ -423,8 +433,8 @@ function render() {
   E.slider.value = S.bpm;
   E.hide.textContent = S.hide ? '表示' : '隠す';
   E.hide.setAttribute('aria-pressed', S.hide);
-  E.minus.disabled = !can(-1);
-  E.plus.disabled = !can(1);
+  E.minus.disabled = E.minus10.disabled = !can(-1);
+  E.plus.disabled = E.plus10.disabled = !can(1);
   if (document.activeElement !== E.rmin) E.rmin.value = S.rmin;
   if (document.activeElement !== E.rmax) E.rmax.value = S.rmax;
   E.beatsN.textContent = S.beats + '拍';
@@ -444,23 +454,26 @@ E.sub.innerHTML = Object.entries(SUBS).map(([k, [n, t]]) => {
 E.snd.innerHTML = Object.entries(SNDS).map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="false">${t}</button>`).join('');
 
 // ---- events ----
-function holdable(btn, dir) {
+// press once to step; hold to repeat after 420 ms, every `every` ms
+function holdable(btn, dir, every) {
   let t1 = 0, t2 = 0;
   const end = () => { clearTimeout(t1); clearInterval(t2); };
   btn.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     e.preventDefault();
     end();
-    if (!step(dir)) return;
-    t1 = setTimeout(() => { t2 = setInterval(() => { if (!step(dir)) end(); }, 70); }, 420);
+    if (!step(dir, btn)) return;
+    t1 = setTimeout(() => { t2 = setInterval(() => { if (!step(dir, btn)) end(); }, every); }, 420);
   });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => btn.addEventListener(n, end));
   window.addEventListener('pointerup', end);
-  btn.addEventListener('click', e => { if (e.detail === 0) step(dir); });
+  btn.addEventListener('click', e => { if (e.detail === 0) step(dir, btn); });
   btn.addEventListener('contextmenu', e => e.preventDefault());
 }
-holdable(E.minus, -1);
-holdable(E.plus, 1);
+holdable(E.minus, -1, 70);
+holdable(E.plus, 1, 70);
+holdable(E.minus10, -10, 250);
+holdable(E.plus10, 10, 250);
 
 let taps = [];
 function tap() {
@@ -516,8 +529,8 @@ document.addEventListener('keydown', e => {
   const r = S.mode === 'r';
   if (e.code === 'Space') { e.preventDefault(); playing ? stop() : start(); }
   else if (r && (e.key === 'r' || e.key === 'R' || e.key === 'Enter')) shuffle();
-  else if (!r && (e.key === 'ArrowUp' || e.key === 'ArrowRight')) { e.preventDefault(); step(1); }
-  else if (!r && (e.key === 'ArrowDown' || e.key === 'ArrowLeft')) { e.preventDefault(); step(-1); }
+  else if (!r && (e.key === 'ArrowUp' || e.key === 'ArrowRight')) { e.preventDefault(); step(e.shiftKey ? 10 : 1, e.shiftKey ? E.plus10 : E.plus); }
+  else if (!r && (e.key === 'ArrowDown' || e.key === 'ArrowLeft')) { e.preventDefault(); step(e.shiftKey ? -10 : -1, e.shiftKey ? E.minus10 : E.minus); }
   else if (!r && (e.key === 't' || e.key === 'T')) tap();
 });
 
