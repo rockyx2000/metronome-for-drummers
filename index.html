@@ -33,6 +33,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;mi
 .pill[aria-pressed=true]{background:#fff;color:var(--red);border-color:#fff}
 #tempo{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:center;gap:8px;margin-top:6px}
 .round{width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:none;color:#fff;font-size:34px;line-height:1;display:grid;place-items:center;padding:0;user-select:none;-webkit-user-select:none}
+.round.hit{background:rgba(255,255,255,.3)}
 .mr .round{visibility:hidden}
 #bpm{font:700 clamp(92px,30vw,148px)/1 "Barlow Condensed","Arial Narrow",sans-serif;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 #meta{height:24px;font-size:15px;font-weight:600;line-height:24px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -359,6 +360,8 @@ function setBpm(v) { S[bk()] = clamp(Math.round(v), MIN, MAX); save(); render();
 function step(dir) {
   if (!can(dir)) return false;
   setBpm(cur() + dir);
+  hit(dir > 0 ? E.plus : E.minus);
+  flash(dir > 0 ? 'BPMを上げました' : 'BPMを下げました');
   return true;
 }
 // any value in the range except the current one: at the top it can only go down, at the bottom only up
@@ -373,16 +376,23 @@ function pick() {
 }
 // random tab only: bring its BPM into the range (first visit, or after the range changed)
 function fitRandom() { if (S.rbpm < S.rmin || S.rbpm > S.rmax) S.rbpm = pick(); }
+// Feedback for a press. While the BPM is hidden the number does not change on screen,
+// so a short message under it confirms that the press changed the tempo.
 let flashT = 0;
+function flash(msg) {
+  if (!S.hide) return;
+  E.meta.textContent = msg;
+  clearTimeout(flashT);
+  flashT = setTimeout(render, 900);
+}
+function hit(btn) {
+  btn.classList.add('hit');
+  setTimeout(() => btn.classList.remove('hit'), 120);
+}
 function shuffle() {
   setBpm(pick());
-  E.shuf.classList.add('hit');
-  setTimeout(() => E.shuf.classList.remove('hit'), 90);
-  if (S.hide) {
-    E.meta.textContent = 'BPMを変更しました';
-    clearTimeout(flashT);
-    flashT = setTimeout(render, 900);
-  }
+  hit(E.shuf);
+  flash('BPMを変更しました');
 }
 function setMode(m) {
   S.mode = m;
@@ -453,9 +463,8 @@ function tap() {
   if (taps.length && t - taps[taps.length - 1] > 2000) taps = [];
   taps.push(t);
   if (taps.length > 6) taps.shift();
-  if (taps.length > 1) setBpm(60000 * (taps.length - 1) / (t - taps[0]));
-  E.tap.classList.add('hit');
-  setTimeout(() => E.tap.classList.remove('hit'), 90);
+  hit(E.tap);
+  if (taps.length > 1) { setBpm(60000 * (taps.length - 1) / (t - taps[0])); flash('テンポを設定しました'); }
 }
 E.tap.addEventListener('pointerdown', e => { if (e.button === 0) { e.preventDefault(); tap(); } });
 E.tap.addEventListener('click', e => { if (e.detail === 0) tap(); });
