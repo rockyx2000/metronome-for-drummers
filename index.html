@@ -171,7 +171,7 @@ const SUBS = { q: [1, '4分'], e: [2, '8分'], t: [3, '3連'], s: [4, '16分'], 
 const SNDS = { click: 'クリック', beep: '電子音', wood: 'ウッド' };
 const MARKS = [[40, 'Grave'], [60, 'Largo'], [66, 'Larghetto'], [76, 'Adagio'], [108, 'Andante'], [120, 'Moderato'], [168, 'Allegro'], [200, 'Presto'], [1e9, 'Prestissimo']];
 const LV = ['無音', '弱', '強'];
-const DEF = { mode: 'n', bpm: 120, sub: 'q', beats: 4, levels: [2, 1, 1, 1], rmin: 80, rmax: 140, hide: false, snd: 'click', vol: 0.8 };
+const DEF = { mode: 'n', bpm: 120, rbpm: 0, sub: 'q', beats: 4, levels: [2, 1, 1, 1], rmin: 80, rmax: 140, hide: false, snd: 'click', vol: 0.8 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, d) => Number.isFinite(+v) ? +v : d;
 const E = {};
@@ -185,10 +185,13 @@ try {
   if (d && typeof d === 'object') {
     for (const k of Object.keys(DEF)) if (k in d) S[k] = d[k];
     if (!('mode' in d) && d.rnd === true) S.mode = 'r';
+    // older versions shared one BPM between the tabs: if the random tab was open, that value was the random one
+    if (!('rbpm' in d) && S.mode === 'r') S.rbpm = S.bpm;
   }
 } catch (e) {}
 if (S.mode !== 'r') S.mode = 'n';
 S.bpm = clamp(Math.round(num(S.bpm, 120)), MIN, MAX);
+S.rbpm = num(S.rbpm, 0) >= MIN && num(S.rbpm, 0) <= MAX ? Math.round(S.rbpm) : 0;
 if (!SUBS[S.sub]) S.sub = 'q';
 if (!SNDS[S.snd]) S.snd = 'click';
 S.beats = clamp(Math.round(num(S.beats, 4)), 1, 12);
@@ -254,7 +257,7 @@ function sched() {
     else k = 'sub';
     if (k) blip(nextT, k);
     queue.push([nextT, bi, si]);
-    nextT += 60 / S.bpm / n;
+    nextT += 60 / cur() / n;
     si++;
   }
 }
@@ -346,23 +349,30 @@ function draw() {
 }
 
 // ---- tempo ----
+// Each tab keeps its own BPM: S.bpm for the normal tab, S.rbpm for the random tab,
+// so a random value never replaces the tempo set in the normal tab.
+const bk = () => S.mode === 'r' ? 'rbpm' : 'bpm';
+const cur = () => S[bk()];
 const mark = b => MARKS.find(m => b < m[0])[1];
-const can = dir => dir > 0 ? S.bpm < MAX : S.bpm > MIN;
-function setBpm(v) { S.bpm = clamp(Math.round(v), MIN, MAX); save(); render(); }
+const can = dir => dir > 0 ? cur() < MAX : cur() > MIN;
+function setBpm(v) { S[bk()] = clamp(Math.round(v), MIN, MAX); save(); render(); }
 function step(dir) {
   if (!can(dir)) return false;
-  setBpm(S.bpm + dir);
+  setBpm(cur() + dir);
   return true;
 }
 // any value in the range except the current one: at the top it can only go down, at the bottom only up
 function pick() {
-  const inR = S.bpm >= S.rmin && S.bpm <= S.rmax;
+  const b = cur();
+  const inR = b >= S.rmin && b <= S.rmax;
   const n = S.rmax - S.rmin + 1 - (inR ? 1 : 0);
-  if (n <= 0) return S.bpm;
+  if (n <= 0) return b;
   let v = S.rmin + Math.floor(Math.random() * n);
-  if (inR && v >= S.bpm) v++;
+  if (inR && v >= b) v++;
   return v;
 }
+// random tab only: bring its BPM into the range (first visit, or after the range changed)
+function fitRandom() { if (S.rbpm < S.rmin || S.rbpm > S.rmax) S.rbpm = pick(); }
 let flashT = 0;
 function shuffle() {
   setBpm(pick());
@@ -376,7 +386,7 @@ function shuffle() {
 }
 function setMode(m) {
   S.mode = m;
-  if (m === 'r' && (S.bpm < S.rmin || S.bpm > S.rmax)) S.bpm = pick();
+  if (m === 'r') fitRandom();
   save(); render();
 }
 
@@ -393,8 +403,8 @@ function render() {
   document.body.classList.toggle('mr', r);
   E.tabN.setAttribute('aria-selected', !r);
   E.tabR.setAttribute('aria-selected', r);
-  E.bpm.textContent = S.hide ? '???' : S.bpm;
-  E.meta.textContent = S.hide ? 'BPMを隠しています' : mark(S.bpm);
+  E.bpm.textContent = S.hide ? '???' : cur();
+  E.meta.textContent = S.hide ? 'BPMを隠しています' : mark(cur());
   E.slider.value = S.bpm;
   E.hide.textContent = S.hide ? '表示' : '隠す';
   E.hide.setAttribute('aria-pressed', S.hide);
@@ -481,6 +491,7 @@ function setRange(minEdited) {
   if (a > b) { if (minEdited) b = a; else a = b; }
   S.rmin = a; S.rmax = b;
   E.rmin.value = a; E.rmax.value = b;
+  if (S.mode === 'r') fitRandom();
   save(); render();
 }
 E.rmin.addEventListener('change', () => setRange(true));
@@ -496,6 +507,7 @@ document.addEventListener('keydown', e => {
   else if (!r && (e.key === 't' || e.key === 'T')) tap();
 });
 
+if (S.mode === 'r') { fitRandom(); save(); }
 renderBeats();
 render();
 }

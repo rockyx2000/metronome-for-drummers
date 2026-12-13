@@ -9,9 +9,10 @@
 | [0003](0003-web-audio-lookahead-scheduler.md) | Web Audio APIの先読みスケジューリングで音を鳴らす | 採用 |
 | [0004](0004-mobile-first-ui.md) | スマホ優先の1画面UIにする | 採用 |
 | [0005](0005-hide-bpm-mode.md) | BPMを隠すモードの仕様 | 採用 |
-| [0006](0006-random-bpm-tab.md) | ランダムBPMをタブとボタン1つで提供する | 採用 |
+| [0006](0006-random-bpm-tab.md) | ランダムBPMをタブとボタン1つで提供する | 採用（一部を0009で置き換え） |
 | [0007](0007-background-audio-recovery.md) | バックグラウンドから戻ったときに音を復旧する | 採用 |
 | [0008](0008-settings-in-localstorage.md) | 設定を端末のブラウザに保存する | 採用 |
+| [0009](0009-separate-bpm-per-tab.md) | BPMをタブごとに別々に持つ | 採用 |
 
 ## 書き方
 - ファイル名は `連番-英語の短い名前.md` にします。
