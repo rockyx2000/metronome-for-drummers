@@ -1,192 +1,16 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>メトロノーム</title>
-<meta name="claude:search" content="スマホ向けのメトロノームWebアプリ。BPMを決めて4分・8分・3連・16分・裏拍で鳴らし、拍ごとに強拍・弱拍・無音を切り替えられる。通常タブとランダムタブがあり、ランダムタブではボタンを押すたびに指定範囲の中からBPMがランダムに変わる。BPMの数字を隠すこともできる。赤い帯に大きな数字と拍のバーが並ぶ1画面のツール。">
-<meta name="theme-color" content="#e5401a">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap">
-<style>
-:root{color-scheme:light;--bg:#fff;--ink:#17141a;--mute:#6a636f;--line:#e6e1dc;--soft:#f3f0ec;--red:#e5401a;--focus:#e5401a}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#131114;--ink:#f3efe9;--mute:#a59ea8;--line:#2d292f;--soft:#211e23;--red:#c2370f;--focus:#ff7a55}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#131114;--ink:#f3efe9;--mute:#a59ea8;--line:#2d292f;--soft:#211e23;--red:#c2370f;--focus:#ff7a55}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-button,input{font:inherit;color:inherit}
-button{cursor:pointer;touch-action:manipulation}
-button:disabled{cursor:default;opacity:.35}
-:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-#app{height:100%;display:flex;flex-direction:column}
-.in{width:100%;max-width:560px;margin:0 auto}
-
-#stage{background:var(--red);color:#fff;--focus:#fff;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
-.tabs{display:flex;padding:3px;border-radius:23px;background:rgba(0,0,0,.2)}
-.tabs button{height:40px;padding:0 18px;border:0;border-radius:20px;background:none;color:#fff;font-size:15px;font-weight:700}
-.tabs button[aria-selected=true]{background:#fff;color:var(--red)}
-.pill{min-width:84px;height:44px;padding:0 18px;border-radius:22px;border:2px solid rgba(255,255,255,.75);background:none;color:#fff;font-weight:700}
-.pill[aria-pressed=true]{background:#fff;color:var(--red);border-color:#fff}
-#tempo{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:center;gap:8px;margin-top:6px}
-.round{width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:none;color:#fff;font-size:34px;line-height:1;display:grid;place-items:center;padding:0;user-select:none;-webkit-user-select:none}
-.side{display:flex;flex-direction:column;align-items:center;gap:8px}
-.ten{width:64px;height:44px;border-radius:22px;border:2px solid rgba(255,255,255,.75);background:none;color:#fff;font:700 20px/1 "Barlow Condensed","Arial Narrow",sans-serif;padding:0;user-select:none;-webkit-user-select:none}
-.round.hit,.ten.hit{background:rgba(255,255,255,.3)}
-.mr .side{visibility:hidden}
-#bpm{font:700 clamp(92px,30vw,148px)/1 "Barlow Condensed","Arial Narrow",sans-serif;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
-#meta{height:24px;font-size:15px;font-weight:600;line-height:24px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#beats{display:flex;gap:6px;height:88px;margin:16px 0 4px}
-.beat{flex:1 1 0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;border:0;background:none;padding:0;color:#fff}
-.beat i{display:block;height:calc((100% - 12px)*.58);border-radius:6px;background:rgba(255,255,255,.3)}
-.beat[data-l="2"] i{height:calc(100% - 12px)}
-.beat[data-l="0"] i{height:calc((100% - 12px)*.16);background:none;border:2px dashed rgba(255,255,255,.6)}
-.beat.on i{background:#fff}
-.beat[data-l="0"].on i{background:none;border-color:#fff}
-.beat span{display:flex;justify-content:center;gap:4px;height:6px}
-.beat b{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.35)}
-.beat b.on{background:#fff}
-.offb .beat b:first-child{background:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)}
-.offb .beat b:first-child.on{box-shadow:inset 0 0 0 1.5px #fff}
-.sl,.rg{height:48px;display:flex;align-items:center}
-.hid .sl{visibility:hidden}
-.rg,.mr .sl{display:none}
-.mr .rg{display:flex}
-.rg{justify-content:center;gap:8px;font-size:15px;font-weight:600}
-.rg input{width:76px;height:44px;border-radius:10px;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.14);color:#fff;font:700 26px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-align:center;padding:0 4px;-moz-appearance:textfield;appearance:textfield}
-.rg input::-webkit-inner-spin-button,.rg input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;--tr:rgba(255,255,255,.35);--th:#fff}
-input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--tr)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:var(--th);border:0}
-input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--tr)}
-input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--th);border:0}
-#vol{--tr:var(--line);--th:var(--ink)}
-
-#panel{flex:1;overflow-y:auto;padding:4px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}
-.row{padding:14px 0;border-bottom:1px solid var(--line)}
-.row:last-child{border-bottom:0}
-.lbl{font-size:14px;font-weight:700;color:var(--mute);margin:0 0 8px}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
-.seg button{min-height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:15px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 2px}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.dots{display:flex;gap:3px}
-.dots i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.3}
-.dots i.k{opacity:1}
-.line{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.line .lbl{margin:0}
-.stp{display:flex;align-items:center;gap:6px;flex:none}
-.stp button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:22px;line-height:1;padding:0}
-.stp output{min-width:60px;text-align:center;font-size:18px;font-weight:700}
-.note{font-size:13px;color:var(--mute);margin:4px 0 0}
-
-footer{border-top:1px solid var(--line);background:var(--bg);padding:12px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-footer .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
-.mr footer .in{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-#shuf span{display:inline-block}
-#tap,#shuf,#play{height:60px;border-radius:16px;border:0;font-size:18px;font-weight:700;line-height:1.25;padding:0 8px}
-#tap,#shuf{background:var(--soft)}
-#tap.hit,#shuf.hit{background:var(--line)}
-#shuf,.mr #tap{display:none}
-.mr #shuf{display:block}
-#play{background:var(--ink);color:var(--bg)}
-#play.on{background:var(--red);color:#fff}
-#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
-#toast.show{opacity:1}
-@media (min-height:820px){#beats{height:110px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
-</head>
-<body>
-<div id="app">
-<section id="stage">
-  <div class="in">
-    <h1 class="vh">メトロノーム</h1>
-    <header>
-      <div class="tabs" role="tablist" aria-label="モード">
-        <button id="tabN" type="button" role="tab" aria-selected="true">通常</button>
-        <button id="tabR" type="button" role="tab" aria-selected="false">ランダム</button>
-      </div>
-      <button id="hide" class="pill" type="button" aria-pressed="false">隠す</button>
-    </header>
-    <div id="tempo">
-      <div class="side">
-        <button id="minus" class="round" type="button" aria-label="BPMを1下げる">−</button>
-        <button id="minus10" class="ten" type="button" aria-label="BPMを10下げる">−10</button>
-      </div>
-      <div>
-        <div id="bpm">120</div>
-        <div id="meta">Allegro</div>
-      </div>
-      <div class="side">
-        <button id="plus" class="round" type="button" aria-label="BPMを1上げる">＋</button>
-        <button id="plus10" class="ten" type="button" aria-label="BPMを10上げる">+10</button>
-      </div>
-    </div>
-    <div id="beats" aria-label="拍（タップで強弱を切替）"></div>
-    <div class="sl"><input id="slider" type="range" min="20" max="300" step="1" value="120" aria-label="BPM"></div>
-    <div class="rg">
-      <span>範囲</span>
-      <input id="rmin" type="number" inputmode="numeric" min="20" max="300" aria-label="最小BPM">
-      <span>〜</span>
-      <input id="rmax" type="number" inputmode="numeric" min="20" max="300" aria-label="最大BPM">
-      <span>BPM</span>
-    </div>
-  </div>
-</section>
-
-<main id="panel">
-  <div class="in">
-    <div class="row">
-      <p class="lbl">刻み</p>
-      <div class="seg" id="sub"></div>
-    </div>
-    <div class="row line">
-      <div>
-        <p class="lbl">拍子</p>
-        <p class="note">バーをタップで 強→弱→無音</p>
-      </div>
-      <div class="stp">
-        <button id="bdown" type="button" aria-label="拍を減らす">−</button>
-        <output id="beatsN">4拍</output>
-        <button id="bup" type="button" aria-label="拍を増やす">＋</button>
-      </div>
-    </div>
-    <div class="row">
-      <p class="lbl">音色</p>
-      <div class="seg" id="snd"></div>
-    </div>
-    <div class="row">
-      <p class="lbl">音量</p>
-      <input id="vol" type="range" min="0" max="1" step="0.01" aria-label="音量">
-    </div>
-  </div>
-</main>
-
-<footer>
-  <div class="in">
-    <button id="tap" type="button">タップ</button>
-    <button id="shuf" type="button"><span>ランダムに</span><span>BPM変更</span></button>
-    <button id="play" type="button">スタート</button>
-  </div>
-</footer>
-<div id="toast" role="status" aria-live="polite"></div>
-</div>
-
-<script>
 {
 const MIN = 20, MAX = 300, KEY = 'metronome.v1';
 const SUBS = { q: [1, '4分'], e: [2, '8分'], t: [3, '3連'], s: [4, '16分'], off: [2, '裏拍'] };
 const SNDS = { click: 'クリック', beep: '電子音', wood: 'ウッド' };
 const MARKS = [[40, 'Grave'], [60, 'Largo'], [66, 'Larghetto'], [76, 'Adagio'], [108, 'Andante'], [120, 'Moderato'], [168, 'Allegro'], [200, 'Presto'], [1e9, 'Prestissimo']];
 const LV = ['無音', '弱', '強'];
-const DEF = { mode: 'n', bpm: 120, rbpm: 0, sub: 'q', beats: 4, levels: [2, 1, 1, 1], rmin: 80, rmax: 140, hide: false, snd: 'click', vol: 0.8 };
+// color themes: name and the color shown in the theme picker / browser bar
+const THEMES = { red: ['レッド', '#e8441e'], stage: ['ステージ', '#0e0d10'], light: ['ライト', '#ffdad2'] };
+const DEF = { mode: 'n', bpm: 120, rbpm: 0, sub: 'q', beats: 4, levels: [2, 1, 1, 1], rmin: 80, rmax: 140, hide: false, snd: 'click', vol: 0.8, theme: 'red' };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, d) => Number.isFinite(+v) ? +v : d;
 const E = {};
-['tabN', 'tabR', 'hide', 'minus', 'plus', 'minus10', 'plus10', 'bpm', 'meta', 'tempo', 'beats', 'slider', 'rmin', 'rmax', 'sub', 'bdown', 'bup', 'beatsN', 'snd', 'vol', 'tap', 'shuf', 'play', 'toast']
+['tabN', 'tabR', 'hide', 'hideL', 'minus', 'plus', 'minus10', 'plus10', 'bpm', 'meta', 'tempo', 'beats', 'slider', 'rmin', 'rmax', 'sub', 'bdown', 'bup', 'beatsN', 'snd', 'vol', 'theme', 'tap', 'shuf', 'play', 'playL', 'toast']
   .forEach(k => { E[k] = document.getElementById(k); });
 
 // ---- settings (remembered on this device) ----
@@ -203,8 +27,8 @@ try {
 if (S.mode !== 'r') S.mode = 'n';
 S.bpm = clamp(Math.round(num(S.bpm, 120)), MIN, MAX);
 S.rbpm = num(S.rbpm, 0) >= MIN && num(S.rbpm, 0) <= MAX ? Math.round(S.rbpm) : 0;
-if (!SUBS[S.sub]) S.sub = 'q';
-if (!SNDS[S.snd]) S.snd = 'click';
+if (!Object.hasOwn(SUBS, S.sub)) S.sub = 'q';
+if (!Object.hasOwn(SNDS, S.snd)) S.snd = 'click';
 S.beats = clamp(Math.round(num(S.beats, 4)), 1, 12);
 S.levels = (Array.isArray(S.levels) ? S.levels : DEF.levels).map(l => [0, 1, 2].includes(l) ? l : 1);
 while (S.levels.length < 12) S.levels.push(1);
@@ -213,6 +37,7 @@ S.rmax = clamp(Math.round(num(S.rmax, 140)), MIN, MAX);
 if (S.rmin > S.rmax) [S.rmin, S.rmax] = [S.rmax, S.rmin];
 S.hide = S.hide === true;
 S.vol = clamp(num(S.vol, 0.8), 0, 1);
+if (!Object.hasOwn(THEMES, S.theme)) S.theme = 'red';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 // ---- audio ----
@@ -431,7 +256,7 @@ function render() {
   E.bpm.textContent = S.hide ? '???' : cur();
   E.meta.textContent = S.hide ? 'BPMを隠しています' : mark(cur());
   E.slider.value = S.bpm;
-  E.hide.textContent = S.hide ? '表示' : '隠す';
+  E.hideL.textContent = S.hide ? '表示' : '隠す';
   E.hide.setAttribute('aria-pressed', S.hide);
   E.minus.disabled = E.minus10.disabled = !can(-1);
   E.plus.disabled = E.plus10.disabled = !can(1);
@@ -443,15 +268,22 @@ function render() {
   E.vol.value = S.vol;
   for (const b of E.sub.children) b.setAttribute('aria-pressed', b.dataset.k === S.sub);
   for (const b of E.snd.children) b.setAttribute('aria-pressed', b.dataset.k === S.snd);
+  for (const b of E.theme.children) b.setAttribute('aria-pressed', b.dataset.k === S.theme);
+  document.documentElement.dataset.palette = S.theme;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', THEMES[S.theme][1]);
   E.beats.classList.toggle('offb', S.sub === 'off');
-  E.play.textContent = playing ? 'ストップ' : 'スタート';
+  E.playL.textContent = playing ? 'ストップ' : 'スタート';
   E.play.classList.toggle('on', playing);
 }
+// segmented buttons (刻み, 音色, テーマ); the selected one has aria-pressed="true"
+const SEG = 'flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-surface px-0.5 py-1.5 text-[15px] font-bold transition-colors aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent';
 E.sub.innerHTML = Object.entries(SUBS).map(([k, [n, t]]) => {
   const dots = k === 'off' ? '<i></i><i class="k"></i>' : '<i class="k"></i>' + '<i></i>'.repeat(n - 1);
-  return `<button type="button" data-k="${k}" aria-pressed="false"><span class="dots">${dots}</span>${t}</button>`;
+  return `<button type="button" class="${SEG}" data-k="${k}" aria-pressed="false"><span class="dots">${dots}</span>${t}</button>`;
 }).join('');
-E.snd.innerHTML = Object.entries(SNDS).map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="false">${t}</button>`).join('');
+E.snd.innerHTML = Object.entries(SNDS).map(([k, t]) => `<button type="button" class="${SEG}" data-k="${k}" aria-pressed="false">${t}</button>`).join('');
+E.theme.innerHTML = Object.entries(THEMES).map(([k, [t, c]]) =>
+  `<button type="button" class="${SEG}" data-k="${k}" aria-pressed="false"><span class="swatch" style="background:${c}"></span>${t}</button>`).join('');
 
 // ---- events ----
 // press once to step; hold to repeat after 420 ms, every `every` ms
@@ -497,6 +329,10 @@ E.sub.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   S.sub = b.dataset.k; save(); renderBeats(); render();
 });
+E.theme.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  S.theme = b.dataset.k; save(); render();
+});
 E.snd.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   S.snd = b.dataset.k; save(); render();
@@ -538,6 +374,3 @@ if (S.mode === 'r') { fitRandom(); save(); }
 renderBeats();
 render();
 }
-</script>
-</body>
-</html>

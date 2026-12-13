@@ -1,0 +1,130 @@
+/* Tailwind CSS v4 entry. Build: npm run build -> site/app.css */
+@import "tailwindcss" source("../site");
+
+/* state classes the script puts on <body> */
+@custom-variant mr (.mr &);   /* random tab is open */
+@custom-variant hid (.hid &); /* BPM is hidden */
+
+/*
+  Design tokens. Every color the page uses comes from here, so a theme only
+  swaps these values (see the [data-palette] blocks below).
+  band = the colored top area, surface/card = the settings area below it.
+*/
+@theme {
+  --font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
+  --font-num: "Barlow Condensed", "Arial Narrow", sans-serif;
+
+  --color-band: #ec4a22;
+  --color-band-2: #d63417;
+  --color-on-band: #ffffff;
+  --color-band-dim: rgb(255 255 255 / 0.2);
+  --color-band-line: rgb(255 255 255 / 0.5);
+  --color-band-lit: #ffffff;
+  --color-band-glow: transparent;
+
+  --color-surface: #ffffff;
+  --color-card: #f6f2ef;
+  --color-ink: #1c1719;
+  --color-mute: #685f63;
+  --color-line: #e6dfda;
+  --color-accent: #1c1719;
+  --color-on-accent: #ffffff;
+  --color-primary: #1c1719;
+  --color-on-primary: #ffffff;
+  --color-live: #ec4a22;
+  --color-on-live: #ffffff;
+}
+
+/* ステージ: dark, low glare for dark stages; lit beats glow red */
+:root[data-palette="stage"] {
+  color-scheme: dark;
+  --color-band: #121014;
+  --color-band-2: #0b0a0c;
+  --color-on-band: #efe9e4;
+  --color-band-dim: rgb(255 255 255 / 0.08);
+  --color-band-line: rgb(255 255 255 / 0.24);
+  --color-band-lit: #ff3d1f;
+  --color-band-glow: rgb(255 61 31 / 0.55);
+  --color-surface: #0b0a0c;
+  --color-card: #19171b;
+  --color-ink: #ece6e1;
+  --color-mute: #958d98;
+  --color-line: #2b282e;
+  --color-accent: #ff3d1f;
+  --color-on-accent: #160806;
+  --color-primary: #2c120d;
+  --color-on-primary: #ff8a70;
+  --color-live: #5c170b;      /* playing: still clearly red, but not a bright red block on a dark stage */
+  --color-on-live: #ffd9cf;
+}
+
+/* ライト: soft tonal surfaces in the style of Material 3 */
+:root[data-palette="light"] {
+  --color-band: #ffdcd3;
+  --color-band-2: #ffece7;
+  --color-on-band: #3a0b03;
+  --color-band-dim: rgb(58 11 3 / 0.1);
+  --color-band-line: rgb(58 11 3 / 0.3);
+  --color-band-lit: #b4290f;
+  --color-surface: #fffbfa;
+  --color-card: #f8ebe7;
+  --color-ink: #241917;
+  --color-mute: #6c5a55;
+  --color-line: #ecd8d2;
+  --color-accent: #b4290f;
+  --color-on-accent: #ffffff;
+  --color-primary: #b4290f;
+  --color-on-primary: #ffffff;
+  --color-live: #7e1b08;
+  --color-on-live: #ffffff;
+}
+
+@layer base {
+  :root { color-scheme: light; --focus: var(--color-accent); }
+  html, body { height: 100%; }
+  body { overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+  button { cursor: pointer; touch-action: manipulation; }
+  button:disabled { cursor: default; opacity: 0.35; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+}
+
+@layer components {
+  /* beat bars, built by the script: data-l = 2 strong / 1 weak / 0 muted, .on = current beat */
+  #beats { height: 88px; }
+  @media (min-height: 820px) { #beats { height: 110px; } }
+  .beat { flex: 1 1 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 0; border: 0; background: none; color: inherit; }
+  .beat i { display: block; height: calc((100% - 12px) * 0.58); border-radius: 12px; background: var(--color-band-dim); transition: background-color 60ms, box-shadow 60ms; }
+  .beat[data-l="2"] i { height: calc(100% - 12px); }
+  .beat[data-l="0"] i { height: calc((100% - 12px) * 0.16); background: none; border: 2px dashed var(--color-band-line); }
+  .beat.on i { background: var(--color-band-lit); box-shadow: 0 0 28px var(--color-band-glow); }
+  .beat[data-l="0"].on i { background: none; border-color: var(--color-band-lit); box-shadow: none; }
+  .beat span { display: flex; justify-content: center; gap: 4px; height: 6px; }
+  .beat b { width: 6px; height: 6px; border-radius: 50%; background: var(--color-band-line); }
+  .beat b.on { background: var(--color-band-lit); }
+  .offb .beat b:first-child { background: none; box-shadow: inset 0 0 0 1.5px var(--color-band-line); }
+  .offb .beat b:first-child.on { box-shadow: inset 0 0 0 1.5px var(--color-band-lit); }
+
+  /* subdivision dots inside the 刻み buttons */
+  .dots { display: flex; gap: 3px; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.3; }
+  .dots i.k { opacity: 1; }
+  .swatch { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(127 127 127 / 0.45); }
+
+  /* range sliders: --tr track, --th thumb */
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; --tr: var(--color-band-line); --th: var(--color-on-band); }
+  input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--tr); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 50%; background: var(--th); border: 0; box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); }
+  input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--tr); }
+  input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: var(--th); border: 0; }
+  #vol { --tr: var(--color-line); --th: var(--color-accent); }
+
+  #toast { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  #toast.show { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}

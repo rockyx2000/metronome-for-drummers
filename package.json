@@ -1,0 +1,13 @@
+{
+  "name": "metronome-for-drummers",
+  "private": true,
+  "description": "ドラマー用のメトロノームアプリ",
+  "scripts": {
+    "build": "tailwindcss -i styles/app.css -o site/app.css --minify",
+    "dev": "tailwindcss -i styles/app.css -o site/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
+  }
+}

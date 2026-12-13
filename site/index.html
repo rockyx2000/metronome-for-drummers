@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja" data-palette="red" class="h-full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>メトロノーム</title>
+<meta name="claude:search" content="スマホ向けのメトロノームWebアプリ。BPMを決めて4分・8分・3連・16分・裏拍で鳴らし、拍ごとに強拍・弱拍・無音を切り替えられる。通常タブとランダムタブがあり、ランダムタブではボタンを押すたびに指定範囲の中からBPMがランダムに変わる。BPMの数字を隠すこともでき、レッド・ステージ（暗い配色）・ライトの3つのテーマを選べる。">
+<meta name="description" content="ドラマー向けのメトロノーム。刻み・拍子・BPMを隠す練習・ランダムBPM・ステージ向けの暗い配色に対応。">
+<meta name="theme-color" content="#e8441e">
+<!-- apply the saved theme before the first paint so the page does not flash the default colors -->
+<script>try{var t=JSON.parse(localStorage.getItem('metronome.v1')||'{}').theme;if(t==='stage'||t==='light')document.documentElement.dataset.palette=t}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="h-full bg-surface font-sans text-base leading-normal text-ink antialiased">
+<div id="app" class="flex h-full flex-col">
+
+<section id="stage" class="relative z-10 rounded-b-[28px] bg-linear-to-b from-band to-band-2 pt-[max(10px,env(safe-area-inset-top))] pr-[max(16px,env(safe-area-inset-right))] pb-3 pl-[max(16px,env(safe-area-inset-left))] text-on-band shadow-[0_10px_30px_-14px_rgb(0_0_0/0.45)] [--focus:var(--color-on-band)]">
+  <div class="mx-auto w-full max-w-[560px]">
+    <h1 class="sr-only">メトロノーム</h1>
+    <header class="flex min-h-12 items-center justify-between gap-3">
+      <div class="flex rounded-full bg-band-dim p-1" role="tablist" aria-label="モード">
+        <button id="tabN" type="button" role="tab" aria-selected="true" class="h-10 rounded-full px-[18px] text-[15px] font-bold transition-colors aria-selected:bg-on-band aria-selected:text-band-2 aria-selected:shadow-sm">通常</button>
+        <button id="tabR" type="button" role="tab" aria-selected="false" class="h-10 rounded-full px-[18px] text-[15px] font-bold transition-colors aria-selected:bg-on-band aria-selected:text-band-2 aria-selected:shadow-sm">ランダム</button>
+      </div>
+      <button id="hide" type="button" aria-pressed="false" class="group flex h-11 min-w-[92px] items-center justify-center gap-1.5 rounded-full border-2 border-band-line px-4 font-bold transition-colors aria-pressed:border-on-band aria-pressed:bg-on-band aria-pressed:text-band-2">
+        <svg class="size-[18px] group-aria-pressed:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg class="hidden size-[18px] group-aria-pressed:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.7 17.7 0 0 1-3.2 4.1M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.9 9.9 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+        <span id="hideL">隠す</span>
+      </button>
+    </header>
+
+    <div id="tempo" class="mt-1.5 grid grid-cols-[64px_minmax(0,1fr)_64px] items-center gap-2">
+      <div class="side flex flex-col items-center gap-2 mr:invisible">
+        <button id="minus" type="button" aria-label="BPMを1下げる" class="grid size-16 place-items-center rounded-full bg-band-dim p-0 text-[34px] leading-none select-none transition-colors [&.hit]:bg-band-line">−</button>
+        <button id="minus10" type="button" aria-label="BPMを10下げる" class="h-11 w-16 rounded-full border-2 border-band-line p-0 font-num text-xl font-bold select-none transition-colors [&.hit]:bg-band-line">−10</button>
+      </div>
+      <div>
+        <div id="bpm" class="text-center font-num text-[clamp(92px,30vw,148px)] leading-none font-bold whitespace-nowrap tabular-nums">120</div>
+        <div id="meta" class="h-6 truncate text-center text-[15px] leading-6 font-semibold opacity-90">Allegro</div>
+      </div>
+      <div class="side flex flex-col items-center gap-2 mr:invisible">
+        <button id="plus" type="button" aria-label="BPMを1上げる" class="grid size-16 place-items-center rounded-full bg-band-dim p-0 text-[34px] leading-none select-none transition-colors [&.hit]:bg-band-line">＋</button>
+        <button id="plus10" type="button" aria-label="BPMを10上げる" class="h-11 w-16 rounded-full border-2 border-band-line p-0 font-num text-xl font-bold select-none transition-colors [&.hit]:bg-band-line">+10</button>
+      </div>
+    </div>
+
+    <div id="beats" class="mt-4 mb-1 flex gap-1.5" aria-label="拍（タップで強弱を切替）"></div>
+
+    <div class="sl flex h-12 items-center hid:invisible mr:hidden">
+      <input id="slider" type="range" min="20" max="300" step="1" value="120" aria-label="BPM">
+    </div>
+    <div class="rg hidden h-12 items-center justify-center gap-2 text-[15px] font-semibold mr:flex">
+      <span>範囲</span>
+      <input id="rmin" type="number" inputmode="numeric" min="20" max="300" aria-label="最小BPM" class="h-11 w-[76px] rounded-xl border-2 border-band-line bg-band-dim px-1 text-center font-num text-[26px] leading-none font-bold text-on-band">
+      <span>〜</span>
+      <input id="rmax" type="number" inputmode="numeric" min="20" max="300" aria-label="最大BPM" class="h-11 w-[76px] rounded-xl border-2 border-band-line bg-band-dim px-1 text-center font-num text-[26px] leading-none font-bold text-on-band">
+      <span>BPM</span>
+    </div>
+  </div>
+</section>
+
+<main id="panel" class="flex-1 overflow-y-auto pt-4 pr-[max(16px,env(safe-area-inset-right))] pb-3 pl-[max(16px,env(safe-area-inset-left))]">
+  <div class="mx-auto flex max-w-[560px] flex-col gap-3">
+    <section class="rounded-3xl bg-card p-4">
+      <h2 class="mb-2.5 text-sm font-bold text-mute">刻み</h2>
+      <div id="sub" class="grid auto-cols-[minmax(0,1fr)] grid-flow-col gap-1.5"></div>
+    </section>
+    <section class="flex items-center justify-between gap-3 rounded-3xl bg-card p-4">
+      <div>
+        <h2 class="text-sm font-bold text-mute">拍子</h2>
+        <p class="mt-1 text-[13px] text-mute">バーをタップで 強→弱→無音</p>
+      </div>
+      <div class="flex flex-none items-center gap-1.5">
+        <button id="bdown" type="button" aria-label="拍を減らす" class="size-11 rounded-2xl border border-line bg-surface p-0 text-[22px] leading-none">−</button>
+        <output id="beatsN" class="min-w-[60px] text-center text-lg font-bold">4拍</output>
+        <button id="bup" type="button" aria-label="拍を増やす" class="size-11 rounded-2xl border border-line bg-surface p-0 text-[22px] leading-none">＋</button>
+      </div>
+    </section>
+    <section class="rounded-3xl bg-card p-4">
+      <h2 class="mb-2.5 text-sm font-bold text-mute">音色</h2>
+      <div id="snd" class="grid auto-cols-[minmax(0,1fr)] grid-flow-col gap-1.5"></div>
+    </section>
+    <section class="rounded-3xl bg-card p-4">
+      <h2 class="text-sm font-bold text-mute">音量</h2>
+      <input id="vol" type="range" min="0" max="1" step="0.01" aria-label="音量">
+    </section>
+    <section class="rounded-3xl bg-card p-4">
+      <h2 class="mb-2.5 text-sm font-bold text-mute">テーマ</h2>
+      <div id="theme" class="grid auto-cols-[minmax(0,1fr)] grid-flow-col gap-1.5"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="border-t border-line bg-surface pt-3 pr-[max(16px,env(safe-area-inset-right))] pb-[max(12px,env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))]">
+  <div class="mx-auto grid max-w-[560px] grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2.5 mr:grid-cols-2">
+    <button id="tap" type="button" class="h-[60px] rounded-2xl bg-card px-2 text-lg font-bold transition-colors mr:hidden [&.hit]:bg-line">タップ</button>
+    <button id="shuf" type="button" class="hidden h-[60px] rounded-2xl bg-card px-2 text-lg leading-tight font-bold transition-colors mr:block [&.hit]:bg-line"><span class="inline-block">ランダムに</span><span class="inline-block">BPM変更</span></button>
+    <button id="play" type="button" class="group flex h-[60px] items-center justify-center gap-2 rounded-2xl bg-primary px-2 text-lg font-bold text-on-primary shadow-sm transition-colors [&.on]:bg-live [&.on]:text-on-live">
+      <svg class="size-5 group-[.on]:hidden" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>
+      <svg class="hidden size-5 group-[.on]:block" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+      <span id="playL">スタート</span>
+    </button>
+  </div>
+</footer>
+
+<div id="toast" role="status" aria-live="polite" class="fixed bottom-[calc(96px+env(safe-area-inset-bottom))] left-1/2 z-20 w-max max-w-[calc(100%-32px)] -translate-x-1/2 rounded-2xl bg-ink px-4 py-2.5 text-center text-sm font-semibold text-surface shadow-lg"></div>
+</div>
+
+<script src="main.js"></script>
+</body>
+</html>

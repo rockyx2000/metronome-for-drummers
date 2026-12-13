@@ -1,6 +1,6 @@
 # ADR-0004: スマホ優先の1画面UIにする
 
-- ステータス: 採用（「ランダム」ボタンの名前は [ADR-0012](0012-random-button-label.md) で変更。＋10／−10ボタンは [ADR-0013](0013-ten-step-buttons.md) で追加）
+- ステータス: 採用（「ランダム」ボタンの名前は [ADR-0012](0012-random-button-label.md) で変更。＋10／−10ボタンは [ADR-0013](0013-ten-step-buttons.md) で追加。テーマは [ADR-0016](0016-color-themes.md) で置き換え）
 - 日付: 2026-12-12
 
 ## 背景

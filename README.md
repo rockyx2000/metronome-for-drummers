@@ -13,11 +13,31 @@
 - **刻み**: 4分・8分・3連・16分・裏拍
 - **拍子**: 1〜12拍。拍のバーをタップすると 強→弱→無音 を切り替え
 - **音色・音量**: クリック／電子音／ウッドの3種類
+- **テーマ**: レッド／ステージ（暗い場所でも眩しくない配色）／ライトの3種類
 - 設定は端末のブラウザに保存されます。再生中は画面がスリープしないようにしています
 
 ## 構成
-`index.html` 1ファイルだけで動きます（HTML／CSS／JavaScript、音はWeb Audio API）。
-GitHub Pagesで `main` ブランチのルートをそのまま公開しています（カスタムドメインは `CNAME` ファイルで設定）。
+| パス | 内容 |
+|---|---|
+| `site/` | 公開するファイル。`index.html`（画面）、`main.js`（動き。音はWeb Audio API）、`app.css`（ビルドで生成） |
+| `styles/app.css` | Tailwind CSS v4 の元になるCSS。色はここのデザイントークンで管理し、テーマごとに値を差し替える |
+| `.github/workflows/pages.yml` | `main` にpushすると、CSSをビルドして `site/` をGitHub Pagesに公開する |
+| `CNAME` | 以前の公開方法で使っていたファイル。今の公開方法では使われない（カスタムドメインはPagesの設定で管理） |
+
+## 開発
+Node.js 22 以降が必要です。
+
+```sh
+npm install
+npm run dev     # CSSを監視してビルドし続ける。site/index.html をブラウザで開いて確認
+npm run build   # 公開用にCSSをビルド（圧縮あり）
+```
+
+`site/app.css` はビルドで作るファイルなので、リポジトリには入れていません。
+
+## 公開
+`main` ブランチにpushすると、GitHub Actionsがビルドして https://metronome.rkapp.net/ に公開します。
+リポジトリの Settings → Pages の Source は「GitHub Actions」にしておく必要があります。
 
 ## 設計判断
 設計判断とその理由は [docs/adr](docs/adr/README.md) に記録しています。
