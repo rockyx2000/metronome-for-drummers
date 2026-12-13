@@ -1,6 +1,6 @@
 # ADR-0006: ランダムBPMをタブとボタン1つで提供する
 
-- ステータス: 採用（BPMをタブ間で共通にする点は [ADR-0009](0009-separate-bpm-per-tab.md) で置き換え）
+- ステータス: 採用（BPMをタブ間で共通にする点は [ADR-0009](0009-separate-bpm-per-tab.md) で置き換え。ボタン名は [ADR-0012](0012-random-button-label.md) で変更）
 - 日付: 2026-12-12
 
 ## 背景
