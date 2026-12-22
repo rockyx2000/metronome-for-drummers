@@ -41,13 +41,13 @@ if (!Object.hasOwn(THEMES, S.theme)) S.theme = 'red';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 // ---- audio ----
-let ctx = null, master = null, dead = false, playing = false, nextT = 0, bi = 0, si = 0, queue = [], timer = 0, worker = null, wl = null;
+let ctx = null, master = null, dead = false, playing = false, nextT = 0, bi = 0, si = 0, queue = [], timer = 0, worker = null, wl = null, hum = null, humT = 0;
 // Called from a tap. A context that the browser suspended or broke while the app was in the background
 // can stay silent even after resume(), so it is replaced by a new one.
 function ensure() {
   if (ctx && (dead || ctx.state !== 'running')) {
     try { ctx.close().catch(() => {}); } catch (e) {}
-    ctx = null;
+    ctx = null; hum = null;
   }
   if (!ctx) {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
@@ -65,6 +65,32 @@ function ensure() {
   master.gain.value = S.vol * S.vol;
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
   return true;
+}
+// Bluetooth earphones mute their output, or let the link sleep, while they receive pure silence, and take
+// a moment to wake up when sound comes back. A click is over within a few milliseconds, so it ended before
+// the earphones woke and came out very quiet or not at all. While playing, and for a while after stopping,
+// a very quiet noise (about -69 dBFS) is played so that the output never goes fully silent.
+// It goes straight to the output, not through the volume slider, so a low volume setting does not weaken it.
+const HUM_LV = 6e-4, HUM_KEEP = 15000, COLD = 0.3, WARM = 0.06;
+// Returns true if the noise was already running (the earphones are awake), false if it just started.
+function humOn() {
+  clearTimeout(humT);
+  if (hum) return true;
+  const n = ctx.sampleRate * 2, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * HUM_LV;
+  hum = ctx.createBufferSource();
+  hum.buffer = b; hum.loop = true;
+  hum.connect(ctx.destination);
+  hum.start();
+  return false;
+}
+function humOff() {
+  clearTimeout(humT);
+  humT = setTimeout(() => {
+    if (playing || !hum) return;
+    try { hum.stop(); hum.disconnect(); } catch (e) {}
+    hum = null;
+  }, HUM_KEEP);
 }
 const FQ = { acc: 1760, beat: 1175, sub: 880 }, GN = { acc: 1, beat: 0.7, sub: 0.4 };
 function blip(t, kind) {
@@ -107,7 +133,8 @@ try {
 function start() {
   if (!ensure()) return;
   playing = true; bi = 0; si = 0; queue = [];
-  nextT = ctx.currentTime + 0.06;
+  // From a cold start the first beat waits a little, so the earphones are awake when it plays.
+  nextT = ctx.currentTime + (humOn() ? WARM : COLD);
   sched();
   timer = setInterval(sched, 25);
   if (worker) worker.postMessage(1);
@@ -122,6 +149,7 @@ function stop() {
   if (worker) worker.postMessage(0);
   queue = [];
   light(-1, -1);
+  if (ctx) humOff();
   wake(false);
   render();
 }
