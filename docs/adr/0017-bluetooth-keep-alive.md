@@ -1,6 +1,6 @@
 # ADR-0017: Bluetoothイヤホンで音が消えないように、ごく小さなノイズを流し続ける
 
-- ステータス: 採用
+- ステータス: 採用（ノイズの大きさを [ADR-0018](0018-lower-keep-alive-noise.md) で置き換え）
 - 日付: 2026-12-22
 - [ADR-0003](0003-web-audio-lookahead-scheduler.md) に追加する
 

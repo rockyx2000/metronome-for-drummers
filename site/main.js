@@ -69,9 +69,9 @@ function ensure() {
 // Bluetooth earphones mute their output, or let the link sleep, while they receive pure silence, and take
 // a moment to wake up when sound comes back. A click is over within a few milliseconds, so it ended before
 // the earphones woke and came out very quiet or not at all. While playing, and for a while after stopping,
-// a very quiet noise (about -69 dBFS) is played so that the output never goes fully silent.
+// a very quiet noise (about -83 dBFS; -69 dBFS was reported as unpleasant) is played so that the output never goes fully silent.
 // It goes straight to the output, not through the volume slider, so a low volume setting does not weaken it.
-const HUM_LV = 6e-4, HUM_KEEP = 15000, COLD = 0.3, WARM = 0.06;
+const HUM_LV = 1.2e-4, HUM_KEEP = 15000, COLD = 0.3, WARM = 0.06;
 // Returns true if the noise was already running (the earphones are awake), false if it just started.
 function humOn() {
   clearTimeout(humT);

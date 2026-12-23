@@ -20,7 +20,8 @@
 | [0014](0014-tailwind-css-v4-build.md) | Tailwind CSS v4 を使い、CSSをビルドする | 採用 |
 | [0015](0015-github-actions-deploy.md) | GitHub Actionsでビルドして公開する | 採用 |
 | [0016](0016-color-themes.md) | 3つの配色テーマを用意する（レッド・ステージ・ライト） | 採用 |
-| [0017](0017-bluetooth-keep-alive.md) | Bluetoothイヤホンで音が消えないように、ごく小さなノイズを流し続ける | 採用 |
+| [0017](0017-bluetooth-keep-alive.md) | Bluetoothイヤホンで音が消えないように、ごく小さなノイズを流し続ける | 採用（ノイズの大きさを0018で置き換え） |
+| [0018](0018-lower-keep-alive-noise.md) | Bluetooth対策のノイズを約 −83 dBFS に下げる | 採用 |
 
 ## 書き方
 - ファイル名は `連番-英語の短い名前.md` にします。
